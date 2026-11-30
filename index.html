@@ -991,8 +991,11 @@ Experiência prévia na área administrativa.</textarea>
         aplicarCores();
       }
 
-      const sbUrl = localStorage.getItem('anteportam_sb_url');
-      const sbKey = localStorage.getItem('anteportam_sb_key');
+      const DEFAULT_SB_URL = 'https://nkcxkarbcpbdagqojqeu.supabase.co';
+      const DEFAULT_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5rY3hrYXJiY3BiZGFncW9qcWV1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NzkxNDAsImV4cCI6MjExMTU1NTE0MH0.bTuijBxnbQbKhFpuTcoNG0ZUPqcPO7IYHrRhzTVzkd8';
+
+      const sbUrl = localStorage.getItem('anteportam_sb_url') || DEFAULT_SB_URL;
+      const sbKey = localStorage.getItem('anteportam_sb_key') || DEFAULT_SB_KEY;
       if (sbUrl && sbKey) {
         document.getElementById('cfg-sb-url').value = sbUrl;
         document.getElementById('cfg-sb-key').value = sbKey;
