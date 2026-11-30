@@ -1,0 +1,2019 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Anteportam — Consultoria e Psicologia | Sistema Integrado de RH</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    :root {
+      --brand-primary: #1B4332;
+      --brand-secondary: #2D6A4F;
+      --brand-accent: #C59B27;
+      --brand-light: #F4F7F5;
+    }
+    body {
+      background-color: var(--brand-light);
+      color: #1f2937;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    .bg-brand { background-color: var(--brand-primary); }
+    .bg-brand-sec { background-color: var(--brand-secondary); }
+    .text-brand { color: var(--brand-primary); }
+    .border-brand { border-color: var(--brand-primary); }
+    .bg-accent { background-color: var(--brand-accent); }
+    .text-accent { color: var(--brand-accent); }
+    .tab-active {
+      border-bottom: 3px solid var(--brand-accent);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .a4-sheet {
+      width: 210mm;
+      background: #ffffff;
+      color: #111827;
+      box-sizing: border-box;
+    }
+    .page-break {
+      page-break-before: always;
+      break-before: page;
+    }
+    @media print {
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Cabeçalho -->
+  <header class="bg-brand text-white shadow-md no-print">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div id="logo-container" class="w-12 h-12 rounded-full bg-white flex items-center justify-center overflow-hidden border-2 border-[#C59B27]">
+          <img id="brand-logo-img" src="" alt="Logo Anteportam" class="w-full h-full object-contain hidden" />
+          <span id="brand-logo-fallback" class="text-brand font-bold text-lg">A</span>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-wide">ANTEPORTAM</h1>
+          <p class="text-xs text-emerald-200 uppercase tracking-widest">Consultoria em RH e Psicologia</p>
+        </div>
+      </div>
+
+      <nav class="flex flex-wrap gap-3 text-sm">
+        <button onclick="switchTab('candidatos')" id="btn-tab-candidatos" class="pb-2 px-2 tab-active">Banco de Currículos</button>
+        <button onclick="switchTab('empresas')" id="btn-tab-empresas" class="pb-2 px-2 text-emerald-100 hover:text-white">Empresas / Clientes</button>
+        <button onclick="switchTab('alocados')" id="btn-tab-alocados" class="pb-2 px-2 text-emerald-100 hover:text-white">Colaboradores Alocados</button>
+        <button onclick="switchTab('avaliacao')" id="btn-tab-avaliacao" class="pb-2 px-2 text-emerald-100 hover:text-white">Avaliação Psicossocial</button>
+        <button onclick="switchTab('vagas')" id="btn-tab-vagas" class="pb-2 px-2 text-emerald-100 hover:text-white">Gerador de Vagas</button>
+        <button onclick="switchTab('config')" id="btn-tab-config" class="pb-2 px-2 text-emerald-100 hover:text-white">Configurações</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Barra de Status -->
+  <div class="bg-white border-b px-4 py-2 text-xs flex flex-col sm:flex-row justify-between items-center max-w-7xl mx-auto w-full no-print gap-1">
+    <span id="db-status" class="flex items-center gap-2 text-amber-700 font-medium">
+      <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+      Modo Local (Configure o Supabase na aba Configurações para salvar na nuvem)
+    </span>
+    <span class="text-gray-500">Rua São Pedro 157, Sala 04, Edifício Picuí — Belo Jardim - PE</span>
+  </div>
+
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 max-w-7xl mx-auto w-full p-4 md:p-6">
+
+    <!-- ========================================== -->
+    <!-- ABA 1: BANCO DE CURRÍCULOS                 -->
+    <!-- ========================================== -->
+    <section id="tab-candidatos" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Formulário de Cadastro / Edição -->
+        <div class="lg:col-span-4 bg-white p-5 rounded-xl shadow-sm border border-gray-200">
+          <h2 id="titulo-form-candidato" class="text-lg font-bold text-brand mb-4 border-b pb-2">Cadastrar Candidato</h2>
+          <form id="form-candidato" class="space-y-3 text-sm">
+            <input type="hidden" id="cand-edit-id" value="" />
+            <!-- Foto 3x4 Opcional -->
+            <div class="flex items-center gap-3 bg-gray-50 p-2.5 rounded-lg border">
+              <div class="w-16 h-20 bg-gray-200 border border-gray-300 rounded flex items-center justify-center overflow-hidden shrink-0">
+                <img id="preview-foto-cand" src="" alt="3x4" class="w-full h-full object-cover hidden" />
+                <span id="placeholder-foto-cand" class="text-[10px] text-gray-500 text-center px-1">Foto 3x4<br/>(Opcional)</span>
+              </div>
+              <div class="flex-1">
+                <label class="block text-xs font-semibold text-gray-700">Foto 3x4 do Candidato</label>
+                <input type="file" id="cand-foto-input" accept="image/*" onchange="processarFotoCandidato(event)" class="w-full text-xs mt-1" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-medium text-gray-700">Nome Completo *</label>
+              <input type="text" id="cand-nome" required class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-medium text-gray-700">CPF</label>
+                <input type="text" id="cand-cpf" placeholder="000.000.000-00" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+              </div>
+              <div>
+                <label class="block font-medium text-gray-700">Data de Nascimento *</label>
+                <input type="date" id="cand-nasc" required class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-medium text-gray-700">Sexo *</label>
+                <select id="cand-sexo" required class="w-full mt-1 border rounded-lg px-3 py-1.5">
+                  <option value="Masculino">Masculino</option>
+                  <option value="Feminino">Feminino</option>
+                  <option value="Outro">Outro</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-medium text-gray-700">Estado Civil</label>
+                <select id="cand-civil" class="w-full mt-1 border rounded-lg px-3 py-1.5">
+                  <option value="Solteiro(a)">Solteiro(a)</option>
+                  <option value="Casado(a)">Casado(a)</option>
+                  <option value="Divorciado(a)">Divorciado(a)</option>
+                  <option value="Viúvo(a)">Viúvo(a)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-medium text-gray-700">WhatsApp / Telefone *</label>
+                <input type="text" id="cand-tel" required placeholder="(81) 99999-9999" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+              </div>
+              <div>
+                <label class="block font-medium text-gray-700">Escolaridade</label>
+                <select id="cand-esc" class="w-full mt-1 border rounded-lg px-3 py-1.5">
+                  <option value="Ensino Fundamental">Ensino Fundamental</option>
+                  <option value="Ensino Médio Incompleto">Ensino Médio Incompleto</option>
+                  <option value="Ensino Médio Completo">Ensino Médio Completo</option>
+                  <option value="Ensino Técnico">Ensino Técnico</option>
+                  <option value="Ensino Superior Incompleto">Ensino Superior Incompleto</option>
+                  <option value="Ensino Superior Completo">Ensino Superior Completo</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-medium text-gray-700">Endereço Completo *</label>
+              <input type="text" id="cand-endereco" required placeholder="Rua, Nº, Bairro, Cidade - UF" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-medium text-gray-700">Cargo Pretendido *</label>
+                <input type="text" id="cand-cargo" required placeholder="Ex: Auxiliar Admin." class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+              </div>
+              <div>
+                <label class="block font-medium text-gray-700">Recomendação *</label>
+                <select id="cand-recomendacao" required class="w-full mt-1 border rounded-lg px-3 py-1.5 font-semibold">
+                  <option value="Recomendado">Recomendado</option>
+                  <option value="Não Recomendado">Não Recomendado</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-medium text-gray-700">Palavras-chave / Perfil *</label>
+              <input type="text" id="cand-tags" required placeholder="Ex: proativo, atento a detalhes, excel" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+              <div class="flex flex-wrap gap-1 mt-1.5">
+                <button type="button" onclick="addTag('proativo')" class="text-[11px] bg-emerald-50 text-brand border border-emerald-200 px-2 py-0.5 rounded hover:bg-emerald-100">+ proativo</button>
+                <button type="button" onclick="addTag('atento a detalhes')" class="text-[11px] bg-emerald-50 text-brand border border-emerald-200 px-2 py-0.5 rounded hover:bg-emerald-100">+ atento a detalhes</button>
+                <button type="button" onclick="addTag('boa comunicação')" class="text-[11px] bg-emerald-50 text-brand border border-emerald-200 px-2 py-0.5 rounded hover:bg-emerald-100">+ boa comunicação</button>
+                <button type="button" onclick="addTag('liderança')" class="text-[11px] bg-emerald-50 text-brand border border-emerald-200 px-2 py-0.5 rounded hover:bg-emerald-100">+ liderança</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-medium text-gray-700">Observações / Experiência Profissional</label>
+              <textarea id="cand-obs" rows="2" placeholder="Experiências anteriores, cursos, disponibilidade..." class="w-full mt-1 border rounded-lg px-3 py-1.5"></textarea>
+            </div>
+
+            <div class="flex gap-2">
+              <button type="submit" id="btn-submit-candidato" class="flex-1 bg-brand hover:bg-brand-sec text-white font-semibold py-2.5 rounded-lg transition">
+                Salvar Candidato
+              </button>
+              <button type="button" id="btn-cancelar-edit-cand" onclick="limparFormCandidato()" class="hidden bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium px-3 py-2.5 rounded-lg transition">
+                Cancelar
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Filtros e Listagem -->
+        <div class="lg:col-span-8 bg-white p-5 rounded-xl shadow-sm border border-gray-200 flex flex-col">
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b pb-3 mb-4">
+            <h2 class="text-lg font-bold text-brand">Base de Talentos</h2>
+            <span id="total-candidatos" class="text-xs bg-emerald-100 text-brand font-semibold px-2.5 py-1 rounded-full">0 candidatos</span>
+          </div>
+
+          <!-- Barra de Filtros -->
+          <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5 mb-4 bg-gray-50 p-3 rounded-lg border">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-gray-600">Palavras-Chave</label>
+              <input type="text" id="filtro-tags" oninput="renderCandidatos()" placeholder="Ex: proativo, detalhes..." class="w-full mt-1 border rounded px-2.5 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-600">Nome / Cargo / Status</label>
+              <input type="text" id="filtro-texto" oninput="renderCandidatos()" placeholder="Ex: Contratado..." class="w-full mt-1 border rounded px-2.5 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-600">Recomendação</label>
+              <select id="filtro-recomendacao" onchange="renderCandidatos()" class="w-full mt-1 border rounded px-2 py-1.5 text-sm bg-white">
+                <option value="">Todos</option>
+                <option value="Recomendado">Recomendado</option>
+                <option value="Não Recomendado">Não Recomendado</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-1">
+              <div>
+                <label class="block text-xs font-semibold text-gray-600">Id. Mín</label>
+                <input type="number" id="filtro-idade-min" oninput="renderCandidatos()" placeholder="18" class="w-full mt-1 border rounded px-1.5 py-1.5 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-gray-600">Id. Máx</label>
+                <input type="number" id="filtro-idade-max" oninput="renderCandidatos()" placeholder="65" class="w-full mt-1 border rounded px-1.5 py-1.5 text-sm" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabela -->
+          <div class="overflow-x-auto flex-1">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-brand text-white text-xs uppercase">
+                  <th class="p-2.5 rounded-tl-lg">Candidato</th>
+                  <th class="p-2.5">Idade / Sexo</th>
+                  <th class="p-2.5">Cargo / Parecer</th>
+                  <th class="p-2.5">Palavras-Chave</th>
+                  <th class="p-2.5 rounded-tr-lg text-center">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="lista-candidatos" class="divide-y divide-gray-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- ABA 2: EMPRESAS / CLIENTES                 -->
+    <!-- ========================================== -->
+    <section id="tab-empresas" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-4 bg-white p-5 rounded-xl shadow-sm border border-gray-200">
+          <h2 class="text-lg font-bold text-brand mb-4 border-b pb-2">Cadastrar Empresa / Cliente</h2>
+          <form id="form-empresa" class="space-y-3 text-sm">
+            <input type="hidden" id="emp-edit-id" value="" />
+            <div>
+              <label class="block font-medium text-gray-700">Razão Social / Nome da Empresa *</label>
+              <input type="text" id="emp-nome" required placeholder="Ex: Saut Engenharia e Empreendimentos LTDA" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-medium text-gray-700">CNPJ *</label>
+                <input type="text" id="emp-cnpj" required placeholder="00.000.000/0001-00" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+              </div>
+              <div>
+                <label class="block font-medium text-gray-700">Telefone / WhatsApp *</label>
+                <input type="text" id="emp-tel" required placeholder="(81) 99999-9999" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+              </div>
+            </div>
+            <div>
+              <label class="block font-medium text-gray-700">Endereço Completo *</label>
+              <input type="text" id="emp-endereco" required placeholder="Rua, Nº, Bairro, Cidade - UF" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-medium text-gray-700">Qtd. Total Funcionários</label>
+                <input type="number" id="emp-qtd-func" value="0" min="0" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+              </div>
+              <div>
+                <label class="block font-medium text-gray-700">Funcionários Alocados</label>
+                <input type="number" id="emp-func-alocados" value="0" min="0" readonly class="w-full mt-1 border rounded-lg px-3 py-1.5 bg-gray-100 text-gray-600" title="Calculado automaticamente pelos colaboradores alocados" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-medium text-gray-700">Responsável / Contato RH</label>
+                <input type="text" id="emp-responsavel" placeholder="Nome do gestor" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+              </div>
+              <div>
+                <label class="block font-medium text-gray-700">E-mail</label>
+                <input type="email" id="emp-email" placeholder="rh@empresa.com.br" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+              </div>
+            </div>
+            <div>
+              <label class="block font-medium text-gray-700">Serviços Contratados / Observações</label>
+              <textarea id="emp-obs" rows="2" placeholder="Ex: NR1, Avaliação Psicossocial, Recrutamento..." class="w-full mt-1 border rounded-lg px-3 py-1.5"></textarea>
+            </div>
+            <div class="flex gap-2">
+              <button type="submit" class="flex-1 bg-brand hover:bg-brand-sec text-white font-semibold py-2.5 rounded-lg transition">
+                Salvar Empresa
+              </button>
+              <button type="button" onclick="limparFormEmpresa()" class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-3 py-2.5 rounded-lg">
+                Limpar
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="lg:col-span-8 bg-white p-5 rounded-xl shadow-sm border border-gray-200">
+          <div class="flex justify-between items-center border-b pb-3 mb-4">
+            <h2 class="text-lg font-bold text-brand">Empresas Cadastradas</h2>
+            <span id="total-empresas" class="text-xs bg-emerald-100 text-brand font-semibold px-2.5 py-1 rounded-full">0 empresas</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-brand text-white text-xs uppercase">
+                  <th class="p-2.5 rounded-tl-lg">Empresa / CNPJ</th>
+                  <th class="p-2.5">Contato / Endereço</th>
+                  <th class="p-2.5 text-center">Quadro / Alocados</th>
+                  <th class="p-2.5 rounded-tr-lg text-center">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="lista-empresas" class="divide-y divide-gray-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- ABA 3: COLABORADORES ALOCADOS              -->
+    <!-- ========================================== -->
+    <section id="tab-alocados" class="hidden space-y-6">
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b pb-3 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-brand">Colaboradores Alocados nas Empresas</h2>
+            <p class="text-xs text-gray-500">Gerencie admissões ativas, visualize dossiês em PDF, edite dados, desaloque ou registre demissões.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="filtro-alocados-empresa" onchange="renderAlocados()" class="border rounded-lg px-3 py-1.5 text-sm bg-emerald-50 font-medium text-brand">
+              <option value="">Todas as Empresas</option>
+            </select>
+            <span id="total-alocados" class="text-xs bg-emerald-100 text-brand font-semibold px-2.5 py-1 rounded-full">0 alocados</span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-brand text-white text-xs uppercase">
+                <th class="p-2.5 rounded-tl-lg">Colaborador</th>
+                <th class="p-2.5">Empresa Alocada</th>
+                <th class="p-2.5">Cargo</th>
+                <th class="p-2.5">Data de Contratação</th>
+                <th class="p-2.5 text-center">Documentação</th>
+                <th class="p-2.5 rounded-tr-lg text-center">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="lista-alocados" class="divide-y divide-gray-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- ABA 4: AVALIAÇÃO PSICOSSOCIAL              -->
+    <!-- ========================================== -->
+    <section id="tab-avaliacao" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 bg-white p-5 rounded-xl shadow-sm border border-gray-200 space-y-3 text-sm no-print">
+          <h2 class="text-lg font-bold text-brand border-b pb-2">Dados da Avaliação Psicossocial</h2>
+          
+          <div>
+            <label class="block font-medium text-gray-700">Puxar do Banco de Candidatos</label>
+            <select id="av-select-cand" onchange="preencherDeCandidato(this.value)" class="w-full mt-1 border rounded-lg px-3 py-2 bg-emerald-50">
+              <option value="">-- Selecione um candidato ou preencha abaixo --</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div class="col-span-2">
+              <label class="block font-medium text-gray-700">Nome do Avaliado *</label>
+              <input type="text" id="av-nome" oninput="atualizarPreviewLaudo()" value="Davi da Silva Santos" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+            </div>
+            <div>
+              <label class="block font-medium text-gray-700">CPF *</label>
+              <input type="text" id="av-cpf" oninput="atualizarPreviewLaudo()" value="174.068.514-80" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+            </div>
+            <div>
+              <label class="block font-medium text-gray-700">Idade *</label>
+              <input type="number" id="av-idade" oninput="atualizarPreviewLaudo()" value="20" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+            </div>
+            <div>
+              <label class="block font-medium text-gray-700">Estado Civil</label>
+              <input type="text" id="av-civil" oninput="atualizarPreviewLaudo()" value="solteiro" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+            </div>
+            <div>
+              <label class="block font-medium text-gray-700">Escolaridade</label>
+              <input type="text" id="av-esc" oninput="atualizarPreviewLaudo()" value="Ensino Médio incompleto" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-medium text-gray-700">Cargo Pretendido *</label>
+            <input type="text" id="av-cargo" oninput="atualizarPreviewLaudo()" value="Ajudante de Pedreiro" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-medium text-gray-700">Empresa Solicitante *</label>
+              <input type="text" id="av-empresa" list="datalist-empresas" oninput="atualizarPreviewLaudo()" value="Saut Engenharia e Empreendimentos LTDA" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+              <datalist id="datalist-empresas"></datalist>
+            </div>
+            <div>
+              <label class="block font-medium text-gray-700">Data da Avaliação *</label>
+              <input type="date" id="av-data" onchange="atualizarPreviewLaudo()" class="w-full mt-1 border rounded-lg px-3 py-1.5" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-medium text-gray-700">Indicadores Psicossociais (Item 4)</label>
+              <select id="av-indicador" onchange="atualizarPreviewLaudo()" class="w-full mt-1 border rounded-lg px-3 py-1.5 font-semibold text-brand">
+                <option value="Baixo">Baixo</option>
+                <option value="Moderado" selected>Moderado</option>
+                <option value="Elevado">Elevado</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-medium text-gray-700">Resultado Final (Item 5)</label>
+              <select id="av-resultado" onchange="atualizarPreviewLaudo()" class="w-full mt-1 border rounded-lg px-3 py-1.5 font-bold">
+                <option value="APTO" selected>APTO</option>
+                <option value="INAPTO">INAPTO</option>
+                <option value="APTO COM RESTRIÇÕES">APTO COM RESTRIÇÕES</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Controle Item 3: Instrumentos e Técnicas -->
+          <div class="bg-gray-50 p-2.5 rounded-lg border space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="font-semibold text-gray-800 text-xs">Item 3 — Instrumentos e Técnicas</label>
+              <div class="flex rounded-md overflow-hidden border border-brand text-[11px]">
+                <button type="button" id="btn-i3-padrao" onclick="setModoItem(3, 'padrao')" class="px-2.5 py-1 bg-brand text-white font-semibold">Padrão</button>
+                <button type="button" id="btn-i3-pers" onclick="setModoItem(3, 'personalizado')" class="px-2.5 py-1 bg-white text-brand font-semibold">Personalizado</button>
+              </div>
+            </div>
+            <textarea id="av-item3-custom" oninput="atualizarPreviewLaudo()" rows="3" placeholder="Escreva os instrumentos e técnicas utilizados..." class="hidden w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white"></textarea>
+          </div>
+
+          <!-- Controle Item 4: Análise dos Resultados -->
+          <div class="bg-gray-50 p-2.5 rounded-lg border space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="font-semibold text-gray-800 text-xs">Item 4 — Análise dos Resultados</label>
+              <div class="flex rounded-md overflow-hidden border border-brand text-[11px]">
+                <button type="button" id="btn-i4-padrao" onclick="setModoItem(4, 'padrao')" class="px-2.5 py-1 bg-brand text-white font-semibold">Padrão</button>
+                <button type="button" id="btn-i4-pers" onclick="setModoItem(4, 'personalizado')" class="px-2.5 py-1 bg-white text-brand font-semibold">Personalizado</button>
+              </div>
+            </div>
+            <div id="av-item4-custom-group" class="hidden space-y-2 pt-1">
+              <div>
+                <label class="block text-[11px] font-bold text-brand">Aspectos Emocionais e de Personalidade:</label>
+                <textarea id="av-item4-emocional" oninput="atualizarPreviewLaudo()" rows="2" placeholder="Descreva os aspectos emocionais e de personalidade..." class="w-full mt-0.5 border rounded-lg px-2.5 py-1.5 text-xs bg-white"></textarea>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-brand">Aspectos Sociais e Organizacionais:</label>
+                <textarea id="av-item4-social" oninput="atualizarPreviewLaudo()" rows="2" placeholder="Descreva os aspectos sociais e organizacionais..." class="w-full mt-0.5 border rounded-lg px-2.5 py-1.5 text-xs bg-white"></textarea>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-brand">Hábitos e Saúde Mental:</label>
+                <textarea id="av-item4-saude" oninput="atualizarPreviewLaudo()" rows="2" placeholder="Descreva os hábitos e saúde mental..." class="w-full mt-0.5 border rounded-lg px-2.5 py-1.5 text-xs bg-white"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- Controle Item 5: Parecer e Conclusão -->
+          <div class="bg-gray-50 p-2.5 rounded-lg border space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="font-semibold text-gray-800 text-xs">Item 5 — Parecer Psicológico e Conclusão</label>
+              <div class="flex rounded-md overflow-hidden border border-brand text-[11px]">
+                <button type="button" id="btn-i5-padrao" onclick="setModoItem(5, 'padrao')" class="px-2.5 py-1 bg-brand text-white font-semibold">Padrão</button>
+                <button type="button" id="btn-i5-pers" onclick="setModoItem(5, 'personalizado')" class="px-2.5 py-1 bg-white text-brand font-semibold">Personalizado</button>
+              </div>
+            </div>
+            <textarea id="av-item5-custom" oninput="atualizarPreviewLaudo()" rows="3" placeholder="Escreva o parecer psicológico personalizado..." class="hidden w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white"></textarea>
+          </div>
+
+          <div>
+            <label class="block font-medium text-gray-700">Recomendações</label>
+            <textarea id="av-recomendacoes" oninput="atualizarPreviewLaudo()" rows="2" class="w-full mt-1 border rounded-lg px-3 py-1.5">Importante monitoramento interno do comportamento do indivíduo durante o período de experiência conforme protocolos internos da organização.</textarea>
+          </div>
+
+          <div class="pt-2 flex flex-col sm:flex-row gap-2">
+            <button type="button" onclick="salvarHistoricoLaudo()" class="flex-1 bg-accent hover:opacity-90 text-white font-semibold py-2.5 rounded-lg shadow">
+              Salvar no Histórico do Candidato
+            </button>
+            <button type="button" onclick="gerarPDFAvaliacao()" class="flex-1 bg-brand hover:bg-brand-sec text-white font-semibold py-2.5 rounded-lg shadow">
+              Baixar Laudo em PDF
+            </button>
+          </div>
+        </div>
+
+        <!-- Preview do Documento A4 -->
+        <div class="lg:col-span-7 bg-gray-200 p-4 rounded-xl overflow-auto flex justify-center">
+          <div id="documento-laudo" class="a4-sheet shadow-lg text-[10.5pt] leading-[1.45]">
+            
+            <!-- PÁGINA 1 -->
+            <div style="padding: 16mm 18mm 14mm 18mm; min-height: 285mm; display: flex; flex-direction: column; justify-content: space-between;">
+              <div>
+                <div class="border-b-2 border-[#1B4332] pb-3 mb-4 flex items-center justify-between">
+                  <div class="flex items-center gap-3">
+                    <img id="laudo-logo-img" src="" alt="Logo" class="w-14 h-14 object-contain hidden" />
+                    <div>
+                      <h2 class="text-xl font-bold text-[#1B4332] tracking-wide">ANTEPORTAM</h2>
+                      <p class="text-xs font-semibold text-[#C59B27] tracking-widest uppercase">Consultoria e Psicologia</p>
+                    </div>
+                  </div>
+                  <div class="text-right text-xs text-gray-600">
+                    <p class="font-bold text-gray-800">Michele Francisca Anteportam dos Santos</p>
+                    <p>Psicóloga Responsável — CRP: 02/25967</p>
+                  </div>
+                </div>
+
+                <h3 class="text-center font-bold text-sm bg-[#F4F7F5] border border-[#1B4332]/20 py-2 mb-4 uppercase tracking-wide text-[#1B4332]">
+                  Relatório de Avaliação Psicossocial Admissional
+                </h3>
+
+                <div class="mb-3.5 text-justify">
+                  <p class="font-bold text-[#1B4332] mb-1">1. DADOS DE IDENTIFICAÇÃO DO CANDIDATO:</p>
+                  <p>
+                    <strong>Nome do Avaliado:</strong> <span id="prev-nome">Davi da Silva Santos</span>, 
+                    <strong>CPF:</strong> <span id="prev-cpf">174.068.514-80</span>, 
+                    <span id="prev-idade">20</span> anos, <span id="prev-civil">solteiro</span>, 
+                    <span id="prev-esc">Ensino Médio incompleto</span>, 
+                    <strong>Cargo Pretendido:</strong> <span id="prev-cargo">Ajudante de Pedreiro</span>.<br/>
+                    <strong>Empresa Solicitante:</strong> <span id="prev-empresa">Saut Engenharia e Empreendimentos LTDA</span> — 
+                    <strong>Data da Avaliação:</strong> <span id="prev-data">14/08/2026</span>.<br/>
+                    <strong>Psicóloga Responsável:</strong> Michele Francisca Anteportam dos Santos — <strong>CRP:</strong> 02/25967.
+                  </p>
+                </div>
+
+                <div class="mb-3.5 text-justify">
+                  <p class="font-bold text-[#1B4332] mb-1">2. FINALIDADE:</p>
+                  <p>
+                    O presente documento tem por finalidade apresentar os resultados da Avaliação Psicossocial Admissional, atendendo aos requisitos de Segurança e Saúde no Trabalho para o exercício da função de <strong id="prev-cargo-2">Ajudante de Pedreiro</strong>, conforme preveem as legislações e Normas Regulamentadoras (NRs) vigentes. O procedimento visa avaliar as condições psicológicas, os fatores de risco comportamental e o perfil de adaptabilidade do candidato para o desempenho seguro, produtivo e eficiente de suas atividades laborais.
+                  </p>
+                </div>
+
+                <div class="mb-3.5 text-justify">
+                  <p class="font-bold text-[#1B4332] mb-1">3. INSTRUMENTOS E TÉCNICAS UTILIZADAS:</p>
+                  <div id="prev-item3-dinamico"></div>
+                </div>
+
+                <div class="mb-2 text-justify">
+                  <p class="font-bold text-[#1B4332] mb-1">4. ANÁLISE DOS RESULTADOS:</p>
+                  <div id="prev-item4-dinamico" class="space-y-1.5"></div>
+                </div>
+              </div>
+
+              <div class="pt-2 border-t border-gray-200 text-center text-[8.5pt] text-gray-500">
+                Anteportam Consultoria e Psicologia — Página 1 de 2
+              </div>
+            </div>
+
+            <div class="page-break"></div>
+
+            <!-- PÁGINA 2 -->
+            <div style="padding: 18mm 18mm 16mm 18mm; min-height: 285mm; display: flex; flex-direction: column; justify-content: space-between;">
+              <div>
+                <div class="border-b border-[#1B4332]/40 pb-2.5 mb-6 flex items-center justify-between text-xs text-gray-600">
+                  <span class="font-bold text-[#1B4332] uppercase tracking-wider">ANTEPORTAM — Consultoria e Psicologia</span>
+                  <span>Avaliado: <strong id="prev-nome-p2">Davi da Silva Santos</strong> | CRP: 02/25967</span>
+                </div>
+
+                <div class="mb-6 text-justify">
+                  <p class="font-bold text-[#1B4332] mb-2">5. PARECER PSICOLÓGICO E CONCLUSÃO:</p>
+                  <p id="prev-item5-dinamico" class="mb-4"></p>
+
+                  <div class="bg-gray-50 border border-gray-300 p-4 rounded my-4">
+                    <p class="font-bold text-xs uppercase text-gray-700 mb-1.5">Indicadores Psicossociais Observados:</p>
+                    <p class="font-mono text-sm">
+                      <span id="chk-baixo">( ) Baixo</span> &nbsp;&nbsp;&nbsp;&nbsp;
+                      <span id="chk-moderado">(X) Moderado</span> &nbsp;&nbsp;&nbsp;&nbsp;
+                      <span id="chk-elevado">( ) Elevado</span>
+                    </p>
+                    <p class="mt-3 font-bold text-base text-[#1B4332]">
+                      RESULTADO: <span id="prev-resultado">APTO</span>
+                    </p>
+                    <p class="text-[9pt] text-gray-500 italic mt-1">
+                      (Este parecer possui validade restrita ao momento da avaliação e à finalidade a que se destina).
+                    </p>
+                  </div>
+
+                  <p class="mt-4">
+                    <strong>Recomendações:</strong> <span id="prev-recomendacoes">Importante monitoramento interno do comportamento do indivíduo durante o período de experiência conforme protocolos internos da organização.</span>
+                  </p>
+                </div>
+              </div>
+
+              <div class="mt-10 pt-4">
+                <p class="text-center mb-10" id="prev-data-extenso">Belo Jardim, 14 de Agosto de 2026.</p>
+                <div class="w-64 mx-auto border-t border-gray-800 text-center pt-1.5">
+                  <p class="font-bold text-sm">Michele Anteportam</p>
+                  <p class="text-xs text-gray-600">Psicóloga — CRP 02/25967</p>
+                </div>
+                <div class="mt-8 pt-2.5 border-t border-[#1B4332]/30 text-center text-[8.5pt] text-gray-600">
+                  Site: somosanteportam.com.br | WhatsApp: (81) 99633-3021 | Endereço: Rua São Pedro 157, Sala 04, Bairro São Pedro, Belo Jardim - PE
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- ABA 5: GERADOR DE ARTES DE VAGAS           -->
+    <!-- ========================================== -->
+    <section id="tab-vagas" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 bg-white p-5 rounded-xl shadow-sm border border-gray-200 space-y-3 text-sm">
+          <h2 class="text-lg font-bold text-brand border-b pb-2">Criar Card Padronizado de Vaga</h2>
+          
+          <div>
+            <label class="block font-medium text-gray-700">Vincular Empresa Cadastrada (Opcional)</label>
+            <input type="text" id="vaga-empresa-busca" list="datalist-empresas" oninput="atualizarPreviewVaga()" placeholder="Digite ou selecione a empresa cliente..." class="w-full mt-1 border rounded-lg px-3 py-2 bg-emerald-50" />
+            <div class="mt-1.5 flex items-center gap-2">
+              <input type="checkbox" id="vaga-exibir-empresa" checked onchange="atualizarPreviewVaga()" class="rounded text-brand" />
+              <label for="vaga-exibir-empresa" class="text-xs text-gray-600">Exibir nome da empresa na arte ("Vaga para a empresa...")</label>
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-medium text-gray-700">Título da Vaga *</label>
+            <input type="text" id="vaga-titulo" oninput="atualizarPreviewVaga()" value="ASSISTENTE ADMINISTRATIVO" class="w-full mt-1 border rounded-lg px-3 py-2 uppercase" />
+          </div>
+          <div>
+            <label class="block font-medium text-gray-700">Local / Cidade</label>
+            <input type="text" id="vaga-local" oninput="atualizarPreviewVaga()" value="Belo Jardim - PE" class="w-full mt-1 border rounded-lg px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-medium text-gray-700">Requisitos (um por linha)</label>
+            <textarea id="vaga-req" oninput="atualizarPreviewVaga()" rows="4" class="w-full mt-1 border rounded-lg px-3 py-2">Ensino Médio Completo ou Superior cursando;
+Domínio do Pacote Office (Excel intermediário);
+Boa comunicação, organização e proatividade;
+Experiência prévia na área administrativa.</textarea>
+          </div>
+          <div>
+            <label class="block font-medium text-gray-700">Horário / Benefícios</label>
+            <input type="text" id="vaga-benef" oninput="atualizarPreviewVaga()" value="Segunda a Sexta (08h às 18h) | Salário compatível + Benefícios" class="w-full mt-1 border rounded-lg px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-medium text-gray-700">Contato para Envio de Currículo</label>
+            <input type="text" id="vaga-contato" oninput="atualizarPreviewVaga()" value="(81) 99633-3021 | somosanteportam.com.br" class="w-full mt-1 border rounded-lg px-3 py-2" />
+          </div>
+          <button type="button" onclick="baixarImagemVaga()" class="w-full bg-accent hover:opacity-90 text-white font-bold py-3 rounded-lg shadow">
+            Baixar Imagem PNG Pronta para Postar
+          </button>
+        </div>
+
+        <div class="lg:col-span-7 flex justify-center items-center bg-gray-200 p-6 rounded-xl overflow-auto">
+          <div id="card-vaga-render" class="w-[450px] min-h-[560px] bg-gradient-to-br from-[#1B4332] via-[#2D6A4F] to-[#1B4332] text-white p-7 flex flex-col justify-between shadow-2xl">
+            <div class="flex items-center justify-between border-b border-white/20 pb-3.5 gap-2">
+              <div class="flex items-center gap-2.5">
+                <img id="vaga-logo-img" src="" alt="Logo" class="w-9 h-9 object-contain bg-white rounded-full p-0.5 hidden shrink-0" />
+                <div>
+                  <p class="text-xs font-bold tracking-wider uppercase leading-none">ANTEPORTAM</p>
+                  <p class="text-[9px] text-emerald-200 uppercase tracking-widest mt-0.5">Consultoria em RH</p>
+                </div>
+              </div>
+              <span class="bg-[#C59B27] text-white text-[11px] font-bold px-3 py-1.5 rounded uppercase tracking-wider whitespace-nowrap shrink-0">
+                Oportunidade de Vaga
+              </span>
+            </div>
+
+            <div class="my-auto py-4">
+              <p class="text-[11px] text-[#C59B27] font-bold uppercase tracking-widest">Estamos Contratando:</p>
+              <h2 id="prev-vaga-titulo" class="text-2xl font-extrabold leading-snug mt-1">ASSISTENTE ADMINISTRATIVO</h2>
+              
+              <p id="prev-vaga-empresa-wrap" class="text-xs font-semibold text-amber-200 mt-1 hidden">
+                Vaga para a empresa: <span id="prev-vaga-empresa-nome" class="underline"></span>
+              </p>
+
+              <p class="text-xs text-emerald-100 mt-2 mb-4 flex items-center gap-1">
+                📍 <span id="prev-vaga-local">Belo Jardim - PE</span>
+              </p>
+
+              <div class="bg-white/10 rounded-lg p-4 border border-white/15">
+                <p class="text-xs font-bold text-[#C59B27] uppercase mb-2">Requisitos:</p>
+                <ul id="prev-vaga-req" class="text-xs space-y-1.5 list-disc list-inside text-emerald-50 leading-relaxed">
+                  <li>Ensino Médio Completo ou Superior cursando;</li>
+                  <li>Domínio do Pacote Office (Excel intermediário);</li>
+                  <li>Boa comunicação, organização e proatividade;</li>
+                  <li>Experiência prévia na área administrativa.</li>
+                </ul>
+              </div>
+
+              <p id="prev-vaga-benef" class="text-[11px] text-emerald-100 mt-3.5 font-medium leading-relaxed">
+                Segunda a Sexta (08h às 18h) | Salário compatível + Benefícios
+              </p>
+            </div>
+
+            <div class="border-t border-white/20 pt-3.5 text-center">
+              <p class="text-[11px] text-emerald-200">Envie seu currículo para:</p>
+              <p id="prev-vaga-contato" class="text-sm font-bold text-[#C59B27] mt-0.5">(81) 99633-3021 | somosanteportam.com.br</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- ABA 6: CONFIGURAÇÕES                       -->
+    <!-- ========================================== -->
+    <section id="tab-config" class="hidden max-w-2xl mx-auto bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-5 text-sm">
+      <h2 class="text-lg font-bold text-brand border-b pb-2">Identidade Visual e Conexão Supabase</h2>
+      
+      <div class="space-y-3">
+        <h3 class="font-bold text-gray-800">1. Logotipo e Cores da Marca</h3>
+        <div>
+          <label class="block font-medium text-gray-700">Carregar Imagem da Logo (PNG/JPG)</label>
+          <input type="file" accept="image/*" onchange="carregarLogo(event)" class="w-full mt-1 border rounded-lg p-2" />
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block font-medium text-gray-700">Cor Primária</label>
+            <input type="color" id="cfg-cor-primaria" value="#1B4332" onchange="aplicarCores()" class="w-full h-10 mt-1 rounded cursor-pointer" />
+          </div>
+          <div>
+            <label class="block font-medium text-gray-700">Cor Secundária</label>
+            <input type="color" id="cfg-cor-secundaria" value="#2D6A4F" onchange="aplicarCores()" class="w-full h-10 mt-1 rounded cursor-pointer" />
+          </div>
+          <div>
+            <label class="block font-medium text-gray-700">Cor de Destaque</label>
+            <input type="color" id="cfg-cor-destaque" value="#C59B27" onchange="aplicarCores()" class="w-full h-10 mt-1 rounded cursor-pointer" />
+          </div>
+        </div>
+      </div>
+
+      <div class="space-y-3 border-t pt-4">
+        <h3 class="font-bold text-gray-800">2. Conexão com Supabase</h3>
+        <div>
+          <label class="block font-medium text-gray-700">Supabase Project URL</label>
+          <input type="text" id="cfg-sb-url" placeholder="https://seu-projeto.supabase.co" class="w-full mt-1 border rounded-lg px-3 py-2" />
+        </div>
+        <div>
+          <label class="block font-medium text-gray-700">Supabase Anon Public Key</label>
+          <input type="password" id="cfg-sb-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full mt-1 border rounded-lg px-3 py-2" />
+        </div>
+        <button type="button" onclick="salvarConfigSupabase()" class="bg-brand hover:bg-brand-sec text-white font-semibold px-5 py-2.5 rounded-lg">
+          Salvar e Conectar Banco de Dados
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================== -->
+  <!-- MODAL 1: CONTRATAR / EDITAR ALOCAÇÃO       -->
+  <!-- ========================================== -->
+  <div id="modal-contratar" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4 text-sm">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 id="modal-contratar-titulo" class="text-lg font-bold text-brand">Registrar Contratação</h3>
+        <button onclick="fecharModalContratar()" class="text-gray-400 hover:text-gray-700 font-bold text-lg">&times;</button>
+      </div>
+      <p class="text-gray-600">Colaborador: <strong id="modal-cand-nome" class="text-gray-900"></strong></p>
+      <input type="hidden" id="modal-cand-id" />
+
+      <div>
+        <label class="block font-medium text-gray-700">Empresa Contratante *</label>
+        <select id="modal-empresa-id" required class="w-full mt-1 border rounded-lg px-3 py-2 bg-gray-50">
+          <option value="">-- Selecione uma empresa cadastrada --</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block font-medium text-gray-700">Cargo / Função na Empresa *</label>
+        <input type="text" id="modal-cargo-alocado" required class="w-full mt-1 border rounded-lg px-3 py-2" />
+      </div>
+
+      <div>
+        <label class="block font-medium text-gray-700">Data de Admissão / Contratação *</label>
+        <input type="date" id="modal-data-admissao" required class="w-full mt-1 border rounded-lg px-3 py-2" />
+      </div>
+
+      <div>
+        <label class="block font-medium text-gray-700">Documentos de Contratação (PDF Único)</label>
+        <input type="file" id="modal-doc-pdf" accept="application/pdf" onchange="processarPdfContratacao(event)" class="w-full mt-1 border rounded-lg p-2 text-xs" />
+        <p id="modal-pdf-status" class="text-[11px] text-gray-500 mt-1">Anexe o dossiê completo em um único arquivo PDF.</p>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="fecharModalContratar()" class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300">Cancelar</button>
+        <button type="button" onclick="confirmarContratacao()" class="px-4 py-2 bg-brand text-white font-semibold rounded-lg hover:bg-brand-sec">Salvar Alocação</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 2: DEMITIR COLABORADOR               -->
+  <!-- ========================================== -->
+  <div id="modal-demitir" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4 text-sm">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="text-lg font-bold text-red-700">Registrar Demissão / Desligamento</h3>
+        <button onclick="fecharModalDemitir()" class="text-gray-400 hover:text-gray-700 font-bold text-lg">&times;</button>
+      </div>
+      <p class="text-gray-600">Colaborador: <strong id="demitir-cand-nome" class="text-gray-900"></strong></p>
+      <p class="text-xs text-amber-700 bg-amber-50 p-2 rounded border border-amber-200">
+        Ao confirmar a demissão, o colaborador será desalocado automaticamente da empresa e este registro ficará gravado permanentemente no histórico do candidato.
+      </p>
+      <input type="hidden" id="demitir-cand-id" />
+
+      <div>
+        <label class="block font-medium text-gray-700">Data da Demissão *</label>
+        <input type="date" id="demitir-data" required class="w-full mt-1 border rounded-lg px-3 py-2" />
+      </div>
+
+      <div>
+        <label class="block font-medium text-gray-700">Motivo do Desligamento *</label>
+        <textarea id="demitir-motivo" rows="3" required placeholder="Descreva o motivo da demissão (ex: Término de contrato de experiência, Pedido de demissão, Demissão sem justa causa...)" class="w-full mt-1 border rounded-lg px-3 py-2"></textarea>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="fecharModalDemitir()" class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300">Cancelar</button>
+        <button type="button" onclick="confirmarDemissao()" class="px-4 py-2 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700">Confirmar Demissão</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 3: VISUALIZAR / IMPRIMIR DOCUMENTO   -->
+  <!-- ========================================== -->
+  <div id="modal-ver-doc" class="fixed inset-0 bg-black/75 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl max-w-4xl w-full h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex justify-between items-center px-5 py-3 bg-brand text-white">
+        <div>
+          <h3 class="font-bold text-sm" id="ver-doc-titulo">Documentação de Contratação</h3>
+          <p class="text-[11px] text-emerald-200" id="ver-doc-subtitulo"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="imprimirDocVisualizado()" class="bg-accent hover:opacity-90 text-white text-xs font-bold px-3 py-1.5 rounded">
+            Imprimir
+          </button>
+          <a id="ver-doc-download" href="#" download="Documento_Contratacao.pdf" class="bg-white text-brand hover:bg-gray-100 text-xs font-bold px-3 py-1.5 rounded">
+            Salvar PDF
+          </a>
+          <button onclick="fecharModalVerDoc()" class="text-white hover:text-gray-200 font-bold text-xl px-2">&times;</button>
+        </div>
+      </div>
+      <div class="flex-1 bg-gray-800">
+        <iframe id="ver-doc-iframe" src="" class="w-full h-full border-0"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- Container Oculto para Renderizar o PDF Completo do Candidato -->
+  <div style="position: absolute; left: -9999px; top: 0;">
+    <div id="ficha-completa-pdf" class="a4-sheet text-[10pt] leading-relaxed"></div>
+  </div>
+
+  <script>
+    let supabaseClient = null;
+    let candidatosData = JSON.parse(localStorage.getItem('anteportam_candidatos') || '[]');
+    let empresasData = JSON.parse(localStorage.getItem('anteportam_empresas') || '[]');
+    let tempFotoCandBase64 = '';
+    let tempPdfContratacaoBase64 = '';
+    let tempPdfContratacaoNome = '';
+
+    let modoItem3 = 'padrao';
+    let modoItem4 = 'padrao';
+    let modoItem5 = 'padrao';
+
+    const TEXTO_ITEM_3_PADRAO = `<p>Para fundamentar tecnicamente esta avaliação, foram utilizados os seguintes recursos: <strong>Anamnese Psicossocial / Entrevista Semiestruturada:</strong> Investigação detalhada do histórico pessoal, profissional, familiar, de saúde mental e hábitos de vida. <strong>Observação Comportamental:</strong> Análise de postura, comunicação, controle emocional, nível de ansiedade e maturidade atitudinal durante o atendimento. <strong>Questionário SRQ-20 (Self-Reporting Questionnaire):</strong> Instrumento de rastreio para identificação de possíveis transtornos mentais comuns (sintomas somáticos, depressivo-ansiosos e estresse).</p>`;
+
+    const TEXTOS_ITEM_4 = {
+      'Baixo': `
+        <p class="mb-1.5"><strong>Aspectos Emocionais e de Personalidade:</strong> O(A) candidato(a) apresentou excelente estabilidade emocional, elevada resiliência e pleno controle de impulsos frente às demandas operacionais do cargo. Os níveis de ansiedade e estresse situam-se em patamar baixo, com ótima capacidade de autorregulação e tolerância à frustração.</p>
+        <p class="mb-1.5"><strong>Aspectos Sociais e Organizacionais:</strong> Evidencia comunicação assertiva, facilidade de integração em equipe e postura altamente colaborativa. Demonstra plena aderência às normas de segurança do trabalho, disciplina operacional e receptividade à liderança.</p>
+        <p><strong>Hábitos e Saúde Mental:</strong> Não há relatos ou indícios de transtornos psiquiátricos, internações prévias ou uso de substâncias psicoativas. Apresenta hábitos de vida saudáveis e rede de apoio familiar e social bem estruturada.</p>
+      `,
+      'Moderado': `
+        <p class="mb-1.5"><strong>Aspectos Emocionais e de Personalidade:</strong> O candidato demonstrou estabilidade emocional compatível com as exigências operacionais do cargo. Apresenta boa tolerância à frustração, controle adequado de impulsos e níveis de ansiedade dentro dos parâmetros de normalidade. Não foram identificados traços de impulsividade, agressividade, oscilações severas de humor ou comportamentos de risco evidente.</p>
+        <p class="mb-1.5"><strong>Aspectos Sociais e Organizacionais:</strong> Apresenta comunicação clara e objetiva, boa capacidade de relacionamento interpessoal e facilidade para trabalho em equipe. Demonstra atitude receptiva à hierarquia, normas de segurança da empresa e treinamentos operacionais. Relata histórico familiar e social estruturado, contando com adequado suporte interpessoal.</p>
+        <p><strong>Hábitos e Saúde Mental:</strong> Não há relatos ou evidências de histórico de transtornos psiquiátricos graves nem internações prévias. Não foram observados indícios de uso nocivo ou dependência de substâncias psicoativas que possam comprometer a atenção, o julgamento ou a segurança no ambiente de trabalho.</p>
+      `,
+      'Elevado': `
+        <p class="mb-1.5"><strong>Aspectos Emocionais e de Personalidade:</strong> Durante a avaliação, observaram-se sinais de tensão emocional acentuada, baixa tolerância à frustração e oscilação nos mecanismos de enfrentamento ao estresse, exigindo atenção quanto às pressões inerentes à função pretendida.</p>
+        <p class="mb-1.5"><strong>Aspectos Sociais e Organizacionais:</strong> Demonstrou postura defensiva em determinados questionamentos e dificuldade pontual de adaptação a rotinas rígidas e protocolos operacionais, sugerindo necessidade de acompanhamento próximo pela supervisão.</p>
+        <p><strong>Hábitos e Saúde Mental:</strong> Foram identificados indicadores de desgaste psicoemocional no rastreio clínico (SRQ-20) que demandam acompanhamento especializado preventivo para resguardar a integridade e a segurança no ambiente laboral.</p>
+      `
+    };
+
+    const TEXTOS_ITEM_5 = {
+      'APTO': 'Com base nos dados coletados por meio das entrevistas, observações comportamentais e instrumentos de rastreio aplicados, conclui-se que o(a) candidato(a) apresenta condições psicológicas e comportamentais adequadas para o exercício seguro e eficiente do cargo pretendido.',
+      'INAPTO': 'Com base nos dados coletados por meio das entrevistas, observações comportamentais e instrumentos de rastreio aplicados, conclui-se que o(a) candidato(a), no presente momento, não apresenta as condições psicológicas e comportamentais compatíveis com as exigências de segurança e desempenho do cargo pretendido.',
+      'APTO COM RESTRIÇÕES': 'Com base nos dados coletados por meio das entrevistas, observações comportamentais e instrumentos de rastreio aplicados, conclui-se que o(a) candidato(a) apresenta condições psicológicas para o exercício da função, condicionadas ao cumprimento rigoroso das recomendações e acompanhamentos internos descritos abaixo.'
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('av-data').value = new Date().toISOString().split('T')[0];
+      atualizarPreviewLaudo();
+      carregarConfigSalva();
+      atualizarTudo();
+    });
+
+    function atualizarTudo() {
+      renderEmpresas();
+      renderCandidatos();
+      renderAlocados();
+    }
+
+    function switchTab(tabName) {
+      ['candidatos', 'empresas', 'alocados', 'avaliacao', 'vagas', 'config'].forEach(t => {
+        document.getElementById('tab-' + t).classList.add('hidden');
+        const btn = document.getElementById('btn-tab-' + t);
+        btn.classList.remove('tab-active');
+        btn.classList.add('text-emerald-100');
+      });
+      document.getElementById('tab-' + tabName).classList.remove('hidden');
+      const activeBtn = document.getElementById('btn-tab-' + tabName);
+      activeBtn.classList.add('tab-active');
+      activeBtn.classList.remove('text-emerald-100');
+    }
+
+    // Identidade Visual
+    function carregarLogo(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const base64 = e.target.result;
+        localStorage.setItem('anteportam_logo', base64);
+        aplicarLogoNaTela(base64);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function aplicarLogoNaTela(base64) {
+      if (!base64) return;
+      ['brand-logo-img', 'laudo-logo-img', 'vaga-logo-img'].forEach(id => {
+        const img = document.getElementById(id);
+        img.src = base64;
+        img.classList.remove('hidden');
+      });
+      document.getElementById('brand-logo-fallback').classList.add('hidden');
+    }
+
+    function aplicarCores() {
+      const p = document.getElementById('cfg-cor-primaria').value;
+      const s = document.getElementById('cfg-cor-secundaria').value;
+      const d = document.getElementById('cfg-cor-destaque').value;
+      document.documentElement.style.setProperty('--brand-primary', p);
+      document.documentElement.style.setProperty('--brand-secondary', s);
+      document.documentElement.style.setProperty('--brand-accent', d);
+      localStorage.setItem('anteportam_cores', JSON.stringify({ p, s, d }));
+    }
+
+    function carregarConfigSalva() {
+      const logo = localStorage.getItem('anteportam_logo');
+      if (logo) aplicarLogoNaTela(logo);
+
+      const cores = JSON.parse(localStorage.getItem('anteportam_cores') || 'null');
+      if (cores) {
+        document.getElementById('cfg-cor-primaria').value = cores.p;
+        document.getElementById('cfg-cor-secundaria').value = cores.s;
+        document.getElementById('cfg-cor-destaque').value = cores.d;
+        aplicarCores();
+      }
+
+      const sbUrl = localStorage.getItem('anteportam_sb_url');
+      const sbKey = localStorage.getItem('anteportam_sb_key');
+      if (sbUrl && sbKey) {
+        document.getElementById('cfg-sb-url').value = sbUrl;
+        document.getElementById('cfg-sb-key').value = sbKey;
+        conectarSupabase(sbUrl, sbKey);
+      }
+    }
+
+    async function salvarConfigSupabase() {
+      const url = document.getElementById('cfg-sb-url').value.trim();
+      const key = document.getElementById('cfg-sb-key').value.trim();
+      if (!url || !key) return alert('Preencha a URL e a Chave Anon do Supabase.');
+      localStorage.setItem('anteportam_sb_url', url);
+      localStorage.setItem('anteportam_sb_key', key);
+      await conectarSupabase(url, key);
+    }
+
+    async function conectarSupabase(url, key) {
+      try {
+        supabaseClient = window.supabase.createClient(url, key);
+        const { data: cands, error: errC } = await supabaseClient.from('candidatos').select('*').order('created_at', { ascending: false });
+        if (errC) throw errC;
+        candidatosData = cands || [];
+
+        const { data: emps } = await supabaseClient.from('empresas').select('*').order('nome', { ascending: true });
+        if (emps) empresasData = emps;
+
+        document.getElementById('db-status').innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Conectado ao Supabase (Nuvem Ativa)';
+        document.getElementById('db-status').className = 'flex items-center gap-2 text-emerald-700 font-semibold';
+        atualizarTudo();
+      } catch (err) {
+        console.error(err);
+        alert('Erro ao conectar no Supabase. Verifique se as tabelas foram criadas e se as chaves estão corretas.');
+      }
+    }
+
+    // ==========================================
+    // GESTÃO DE EMPRESAS / CLIENTES
+    // ==========================================
+    document.getElementById('form-empresa').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('emp-edit-id').value;
+      const empObj = {
+        id: editId || crypto.randomUUID(),
+        nome: document.getElementById('emp-nome').value.trim(),
+        cnpj: document.getElementById('emp-cnpj').value.trim(),
+        telefone: document.getElementById('emp-tel').value.trim(),
+        endereco: document.getElementById('emp-endereco').value.trim(),
+        qtd_funcionarios: parseInt(document.getElementById('emp-qtd-func').value) || 0,
+        funcionarios_alocados: parseInt(document.getElementById('emp-func-alocados').value) || 0,
+        responsavel: document.getElementById('emp-responsavel').value.trim(),
+        email: document.getElementById('emp-email').value.trim(),
+        observacoes: document.getElementById('emp-obs').value.trim()
+      };
+
+      if (supabaseClient) {
+        if (editId) {
+          const { id, ...payload } = empObj;
+          await supabaseClient.from('empresas').update(payload).eq('id', editId);
+          const idx = empresasData.findIndex(x => x.id === editId);
+          if (idx > -1) empresasData[idx] = empObj;
+        } else {
+          const { id, ...payload } = empObj;
+          const { data } = await supabaseClient.from('empresas').insert([payload]).select();
+          if (data) empresasData.push(data[0]);
+        }
+      } else {
+        if (editId) {
+          const idx = empresasData.findIndex(x => x.id === editId);
+          if (idx > -1) empresasData[idx] = empObj;
+        } else {
+          empresasData.push(empObj);
+        }
+        localStorage.setItem('anteportam_empresas', JSON.stringify(empresasData));
+      }
+
+      limparFormEmpresa();
+      atualizarTudo();
+    });
+
+    function limparFormEmpresa() {
+      document.getElementById('form-empresa').reset();
+      document.getElementById('emp-edit-id').value = '';
+    }
+
+    function editarEmpresa(id) {
+      const emp = empresasData.find(x => x.id === id);
+      if (!emp) return;
+      document.getElementById('emp-edit-id').value = emp.id;
+      document.getElementById('emp-nome').value = emp.nome;
+      document.getElementById('emp-cnpj').value = emp.cnpj;
+      document.getElementById('emp-tel').value = emp.telefone;
+      document.getElementById('emp-endereco').value = emp.endereco;
+      document.getElementById('emp-qtd-func').value = emp.qtd_funcionarios;
+      document.getElementById('emp-func-alocados').value = contarAlocadosPorEmpresa(emp.id);
+      document.getElementById('emp-responsavel').value = emp.responsavel || '';
+      document.getElementById('emp-email').value = emp.email || '';
+      document.getElementById('emp-obs').value = emp.observacoes || '';
+    }
+
+    async function excluirEmpresa(id) {
+      const emp = empresasData.find(x => x.id === id);
+      if (!emp) return;
+      if (!confirm(`Tem certeza que deseja excluir a empresa "${emp.nome}"?`)) return;
+
+      empresasData = empresasData.filter(x => x.id !== id);
+      if (supabaseClient) {
+        await supabaseClient.from('empresas').delete().eq('id', id);
+      } else {
+        localStorage.setItem('anteportam_empresas', JSON.stringify(empresasData));
+      }
+      atualizarTudo();
+    }
+
+    function verAlocadosDaEmpresa(empId) {
+      switchTab('alocados');
+      document.getElementById('filtro-alocados-empresa').value = empId;
+      renderAlocados();
+    }
+
+    function contarAlocadosPorEmpresa(empId) {
+      return candidatosData.filter(c => c.status === 'Contratado' && c.contratacao && c.contratacao.empresa_id === empId).length;
+    }
+
+    function renderEmpresas() {
+      document.getElementById('total-empresas').textContent = `${empresasData.length} empresa(s)`;
+      const tbody = document.getElementById('lista-empresas');
+      const datalist = document.getElementById('datalist-empresas');
+      const modalSelect = document.getElementById('modal-empresa-id');
+      const filtroAlocadosSelect = document.getElementById('filtro-alocados-empresa');
+      const filtroAtual = filtroAlocadosSelect.value;
+
+      datalist.innerHTML = '';
+      modalSelect.innerHTML = '<option value="">-- Selecione uma empresa cadastrada --</option>';
+      filtroAlocadosSelect.innerHTML = '<option value="">Todas as Empresas</option>';
+
+      empresasData.forEach(emp => {
+        const optDl = document.createElement('option');
+        optDl.value = emp.nome;
+        datalist.appendChild(optDl);
+
+        const optModal = document.createElement('option');
+        optModal.value = emp.id;
+        optModal.textContent = `${emp.nome} (${emp.cnpj})`;
+        modalSelect.appendChild(optModal);
+
+        const optFiltro = document.createElement('option');
+        optFiltro.value = emp.id;
+        optFiltro.textContent = emp.nome;
+        filtroAlocadosSelect.appendChild(optFiltro);
+      });
+
+      filtroAlocadosSelect.value = filtroAtual;
+
+      if (empresasData.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="p-6 text-center text-gray-500">Nenhuma empresa cadastrada ainda.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = empresasData.map(emp => {
+        const qtdAlocadosReais = contarAlocadosPorEmpresa(emp.id);
+        return `
+          <tr class="hover:bg-gray-50">
+            <td class="p-2.5">
+              <p class="font-bold text-gray-900">${emp.nome}</p>
+              <p class="text-xs text-gray-500">CNPJ: ${emp.cnpj}</p>
+            </td>
+            <td class="p-2.5 text-xs">
+              <p class="font-medium text-emerald-700">${emp.telefone} ${emp.responsavel ? `(${emp.responsavel})` : ''}</p>
+              <p class="text-gray-600">${emp.endereco}</p>
+            </td>
+            <td class="p-2.5 text-center text-xs">
+              <span class="bg-gray-100 px-2 py-0.5 rounded font-semibold">Total: ${emp.qtd_funcionarios}</span><br/>
+              <span class="bg-emerald-100 text-brand px-2 py-0.5 rounded font-semibold mt-1 inline-block">Alocados: ${qtdAlocadosReais}</span>
+            </td>
+            <td class="p-2.5">
+              <div class="flex flex-wrap gap-1 justify-center">
+                <button onclick="verAlocadosDaEmpresa('${emp.id}')" class="bg-brand hover:bg-brand-sec text-white text-xs px-2.5 py-1 rounded font-medium">
+                  Ver Alocados (${qtdAlocadosReais})
+                </button>
+                <button onclick="editarEmpresa('${emp.id}')" class="bg-amber-600 hover:bg-amber-700 text-white text-xs px-2.5 py-1 rounded font-medium">
+                  Editar
+                </button>
+                <button onclick="excluirEmpresa('${emp.id}')" class="bg-red-600 hover:bg-red-700 text-white text-xs px-2.5 py-1 rounded font-medium">
+                  Excluir
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ==========================================
+    // BANCO DE CURRÍCULOS
+    // ==========================================
+    function processarFotoCandidato(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        tempFotoCandBase64 = e.target.result;
+        const img = document.getElementById('preview-foto-cand');
+        img.src = tempFotoCandBase64;
+        img.classList.remove('hidden');
+        document.getElementById('placeholder-foto-cand').classList.add('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function addTag(tag) {
+      const input = document.getElementById('cand-tags');
+      const atuais = input.value.split(',').map(t => t.trim()).filter(Boolean);
+      if (!atuais.includes(tag)) {
+        atuais.push(tag);
+        input.value = atuais.join(', ');
+      }
+    }
+
+    function calcularIdade(dataNasc) {
+      if (!dataNasc) return 0;
+      const hoje = new Date();
+      const nasc = new Date(dataNasc + 'T00:00:00');
+      let idade = hoje.getFullYear() - nasc.getFullYear();
+      const m = hoje.getMonth() - nasc.getMonth();
+      if (m < 0 || (m === 0 && hoje.getDate() < nasc.getDate())) idade--;
+      return idade;
+    }
+
+    document.getElementById('form-candidato').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('cand-edit-id').value;
+      const existente = editId ? candidatosData.find(x => x.id === editId) : null;
+
+      const dadosCand = {
+        id: editId || crypto.randomUUID(),
+        foto: tempFotoCandBase64 || (existente ? existente.foto : ''),
+        nome: document.getElementById('cand-nome').value.trim(),
+        cpf: document.getElementById('cand-cpf').value.trim(),
+        data_nascimento: document.getElementById('cand-nasc').value,
+        sexo: document.getElementById('cand-sexo').value,
+        estado_civil: document.getElementById('cand-civil').value,
+        telefone: document.getElementById('cand-tel').value.trim(),
+        escolaridade: document.getElementById('cand-esc').value,
+        endereco: document.getElementById('cand-endereco').value.trim(),
+        cargo_pretendido: document.getElementById('cand-cargo').value.trim(),
+        recomendacao: document.getElementById('cand-recomendacao').value,
+        palavras_chave: document.getElementById('cand-tags').value.split(',').map(t => t.trim().toLowerCase()).filter(Boolean),
+        observacoes: document.getElementById('cand-obs').value.trim(),
+        status: existente ? existente.status : 'Disponível',
+        contratacao: existente ? existente.contratacao : null,
+        historico_laudos: existente ? (existente.historico_laudos || []) : [],
+        historico_desligamentos: existente ? (existente.historico_desligamentos || []) : []
+      };
+
+      if (supabaseClient) {
+        const { id, ...payload } = dadosCand;
+        if (editId) {
+          const { error } = await supabaseClient.from('candidatos').update(payload).eq('id', editId);
+          if (error) return alert('Erro ao atualizar no Supabase: ' + error.message);
+          const idx = candidatosData.findIndex(x => x.id === editId);
+          if (idx > -1) candidatosData[idx] = dadosCand;
+        } else {
+          const { data, error } = await supabaseClient.from('candidatos').insert([payload]).select();
+          if (error) return alert('Erro ao salvar no Supabase: ' + error.message);
+          if (data) candidatosData.unshift(data[0]);
+        }
+      } else {
+        if (editId) {
+          const idx = candidatosData.findIndex(x => x.id === editId);
+          if (idx > -1) candidatosData[idx] = dadosCand;
+        } else {
+          candidatosData.unshift(dadosCand);
+        }
+        localStorage.setItem('anteportam_candidatos', JSON.stringify(candidatosData));
+      }
+
+      limparFormCandidato();
+      atualizarTudo();
+    });
+
+    function editarCandidato(id) {
+      const c = candidatosData.find(x => x.id === id);
+      if (!c) return;
+
+      document.getElementById('cand-edit-id').value = c.id;
+      document.getElementById('titulo-form-candidato').textContent = 'Editar Candidato';
+      document.getElementById('btn-submit-candidato').textContent = 'Atualizar Dados';
+      document.getElementById('btn-cancelar-edit-cand').classList.remove('hidden');
+
+      document.getElementById('cand-nome').value = c.nome || '';
+      document.getElementById('cand-cpf').value = c.cpf || '';
+      document.getElementById('cand-nasc').value = c.data_nascimento || '';
+      document.getElementById('cand-sexo').value = c.sexo || 'Masculino';
+      document.getElementById('cand-civil').value = c.estado_civil || 'Solteiro(a)';
+      document.getElementById('cand-tel').value = c.telefone || '';
+      document.getElementById('cand-esc').value = c.escolaridade || 'Ensino Médio Completo';
+      document.getElementById('cand-endereco').value = c.endereco || '';
+      document.getElementById('cand-cargo').value = c.cargo_pretendido || '';
+      document.getElementById('cand-recomendacao').value = c.recomendacao || 'Recomendado';
+      document.getElementById('cand-tags').value = (c.palavras_chave || []).join(', ');
+      document.getElementById('cand-obs').value = c.observacoes || '';
+
+      tempFotoCandBase64 = c.foto || '';
+      const img = document.getElementById('preview-foto-cand');
+      const placeholder = document.getElementById('placeholder-foto-cand');
+      if (tempFotoCandBase64) {
+        img.src = tempFotoCandBase64;
+        img.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+      }
+
+      document.getElementById('form-candidato').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function limparFormCandidato() {
+      document.getElementById('form-candidato').reset();
+      document.getElementById('cand-edit-id').value = '';
+      document.getElementById('titulo-form-candidato').textContent = 'Cadastrar Candidato';
+      document.getElementById('btn-submit-candidato').textContent = 'Salvar Candidato';
+      document.getElementById('btn-cancelar-edit-cand').classList.add('hidden');
+      tempFotoCandBase64 = '';
+      document.getElementById('preview-foto-cand').src = '';
+      document.getElementById('preview-foto-cand').classList.add('hidden');
+      document.getElementById('placeholder-foto-cand').classList.remove('hidden');
+    }
+
+    async function excluirCandidato(id) {
+      const c = candidatosData.find(x => x.id === id);
+      if (!c) return;
+      if (!confirm(`Tem certeza que deseja excluir permanentemente o candidato "${c.nome}"?`)) return;
+
+      candidatosData = candidatosData.filter(x => x.id !== id);
+      if (supabaseClient) {
+        await supabaseClient.from('candidatos').delete().eq('id', id);
+      } else {
+        localStorage.setItem('anteportam_candidatos', JSON.stringify(candidatosData));
+      }
+      atualizarTudo();
+    }
+
+    function renderCandidatos() {
+      const filtroTags = document.getElementById('filtro-tags').value.toLowerCase().split(',').map(t => t.trim()).filter(Boolean);
+      const filtroTexto = document.getElementById('filtro-texto').value.toLowerCase().trim();
+      const filtroRec = document.getElementById('filtro-recomendacao').value;
+      const idadeMin = parseInt(document.getElementById('filtro-idade-min').value) || 0;
+      const idadeMax = parseInt(document.getElementById('filtro-idade-max').value) || 120;
+
+      const filtrados = candidatosData.filter(c => {
+        const idade = calcularIdade(c.data_nascimento);
+        if (idade < idadeMin || idade > idadeMax) return false;
+        if (filtroRec && (c.recomendacao || 'Recomendado') !== filtroRec) return false;
+        const buscaBlob = `${c.nome} ${c.cargo_pretendido || ''} ${c.status || ''}`.toLowerCase();
+        if (filtroTexto && !buscaBlob.includes(filtroTexto)) return false;
+        if (filtroTags.length > 0) {
+          const tagsCand = (c.palavras_chave || []).join(' ').toLowerCase();
+          const matchAll = filtroTags.every(ft => tagsCand.includes(ft));
+          if (!matchAll) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('total-candidatos').textContent = `${filtrados.length} candidato(s)`;
+      const tbody = document.getElementById('lista-candidatos');
+      const selectAv = document.getElementById('av-select-cand');
+      selectAv.innerHTML = '<option value="">-- Selecione um candidato ou preencha abaixo --</option>';
+
+      candidatosData.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = `${c.nome} (${c.cargo_pretendido || 'Sem cargo'})`;
+        selectAv.appendChild(opt);
+      });
+
+      if (filtrados.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-gray-500">Nenhum candidato encontrado com esses filtros.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtrados.map(c => {
+        const idade = calcularIdade(c.data_nascimento);
+        const telLimpo = (c.telefone || '').replace(/\D/g, '');
+        const tagsHtml = (c.palavras_chave || []).map(t => `<span class="inline-block bg-emerald-100 text-brand text-[10px] px-1.5 py-0.5 rounded mr-1 mb-1">${t}</span>`).join('');
+        const isContratado = c.status === 'Contratado';
+        const statusBadge = isContratado
+          ? `<span class="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded block mt-1">Alocado: ${c.contratacao?.empresa_nome || ''}</span>`
+          : `<span class="bg-gray-100 text-gray-700 text-[10px] font-semibold px-2 py-0.5 rounded block mt-1">Disponível</span>`;
+
+        const rec = c.recomendacao || 'Recomendado';
+        const recBadge = rec === 'Recomendado'
+          ? `<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded inline-block mt-1">✓ Recomendado</span>`
+          : `<span class="bg-red-100 text-red-800 text-[10px] font-bold px-2 py-0.5 rounded inline-block mt-1">✕ Não Recomendado</span>`;
+
+        const qtdLaudos = (c.historico_laudos || []).length;
+        const qtdDemissoes = (c.historico_desligamentos || []).length;
+
+        return `
+          <tr class="hover:bg-gray-50 align-top">
+            <td class="p-2.5">
+              <div class="flex items-center gap-2.5">
+                ${c.foto ? `<img src="${c.foto}" class="w-9 h-11 object-cover rounded border shrink-0" />` : `<div class="w-9 h-11 bg-gray-200 rounded flex items-center justify-center text-[10px] text-gray-500 shrink-0">3x4</div>`}
+                <div>
+                  <p class="font-bold text-gray-900 leading-tight">${c.nome}</p>
+                  <p class="text-[11px] text-gray-500">${c.telefone}</p>
+                  ${qtdLaudos > 0 ? `<span class="text-[10px] text-amber-700 font-semibold block">📋 ${qtdLaudos} laudo(s)</span>` : ''}
+                  ${qtdDemissoes > 0 ? `<span class="text-[10px] text-red-700 font-semibold block">⚠️ ${qtdDemissoes} desligamento(s)</span>` : ''}
+                </div>
+              </div>
+            </td>
+            <td class="p-2.5 text-xs">
+              <p class="font-semibold">${idade} anos</p>
+              <p class="text-gray-500">${c.sexo || '-'}</p>
+            </td>
+            <td class="p-2.5 text-xs">
+              <p class="font-semibold text-gray-800">${c.cargo_pretendido || '-'}</p>
+              ${recBadge}
+              ${statusBadge}
+            </td>
+            <td class="p-2.5">${tagsHtml}</td>
+            <td class="p-2.5">
+              <div class="flex flex-wrap gap-1 justify-center">
+                <a href="https://wa.me/55${telLimpo}" target="_blank" class="bg-green-600 hover:bg-green-700 text-white text-[11px] px-2 py-1 rounded font-medium">
+                  WhatsApp
+                </a>
+                <button onclick="enviarParaLaudo('${c.id}')" class="bg-brand hover:bg-brand-sec text-white text-[11px] px-2 py-1 rounded font-medium">
+                  Gerar Laudo
+                </button>
+                <button onclick="baixarFichaCompletaCandidato('${c.id}')" class="bg-slate-700 hover:bg-slate-800 text-white text-[11px] px-2 py-1 rounded font-medium">
+                  Baixar Info (PDF)
+                </button>
+                <button onclick="editarCandidato('${c.id}')" class="bg-amber-600 hover:bg-amber-700 text-white text-[11px] px-2 py-1 rounded font-medium">
+                  Editar
+                </button>
+                <button onclick="abrirModalContratar('${c.id}')" class="bg-accent hover:opacity-90 text-white text-[11px] px-2 py-1 rounded font-medium">
+                  Contratar
+                </button>
+                <button onclick="excluirCandidato('${c.id}')" class="bg-red-600 hover:bg-red-700 text-white text-[11px] px-2 py-1 rounded font-medium">
+                  Excluir
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ==========================================
+    // ABA COLABORADORES ALOCADOS + AÇÕES
+    // ==========================================
+    function renderAlocados() {
+      const filtroEmpId = document.getElementById('filtro-alocados-empresa').value;
+      const alocados = candidatosData.filter(c => {
+        if (c.status !== 'Contratado' || !c.contratacao) return false;
+        if (filtroEmpId && c.contratacao.empresa_id !== filtroEmpId) return false;
+        return true;
+      });
+
+      document.getElementById('total-alocados').textContent = `${alocados.length} alocado(s)`;
+      const tbody = document.getElementById('lista-alocados');
+
+      if (alocados.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-gray-500">Nenhum colaborador alocado encontrado.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = alocados.map(c => {
+        const dataFmt = c.contratacao.data_admissao ? c.contratacao.data_admissao.split('-').reverse().join('/') : '-';
+        const temDoc = Boolean(c.contratacao.documento_pdf_base64);
+        return `
+          <tr class="hover:bg-gray-50">
+            <td class="p-2.5">
+              <div class="flex items-center gap-2.5">
+                ${c.foto ? `<img src="${c.foto}" class="w-8 h-10 object-cover rounded border" />` : ''}
+                <div>
+                  <p class="font-bold text-gray-900">${c.nome}</p>
+                  <p class="text-xs text-gray-500">CPF: ${c.cpf || 'Não inf.'} | ${c.telefone}</p>
+                </div>
+              </div>
+            </td>
+            <td class="p-2.5 font-semibold text-brand">${c.contratacao.empresa_nome}</td>
+            <td class="p-2.5">${c.contratacao.cargo_alocado || c.cargo_pretendido || '-'}</td>
+            <td class="p-2.5 font-medium">${dataFmt}</td>
+            <td class="p-2.5 text-center">
+              ${temDoc
+                ? `<button onclick="visualizarDocContratacao('${c.id}')" class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-2.5 py-1 rounded font-medium">Ver Documentação</button>`
+                : `<span class="text-xs text-gray-400 italic">Sem anexo</span>`
+              }
+            </td>
+            <td class="p-2.5">
+              <div class="flex flex-wrap gap-1 justify-center">
+                <button onclick="abrirModalContratar('${c.id}', true)" class="bg-amber-600 hover:bg-amber-700 text-white text-xs px-2.5 py-1 rounded font-medium">
+                  Editar
+                </button>
+                <button onclick="desalocarColaborador('${c.id}')" title="Remove alocação sem registrar no histórico" class="bg-gray-600 hover:bg-gray-700 text-white text-xs px-2.5 py-1 rounded font-medium">
+                  Desalocar
+                </button>
+                <button onclick="abrirModalDemitir('${c.id}')" title="Desaloca e registra demissão no histórico" class="bg-red-600 hover:bg-red-700 text-white text-xs px-2.5 py-1 rounded font-medium">
+                  Demitir
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function visualizarDocContratacao(candId) {
+      const c = candidatosData.find(x => x.id === candId);
+      if (!c || !c.contratacao || !c.contratacao.documento_pdf_base64) return;
+
+      document.getElementById('ver-doc-titulo').textContent = `Documentação — ${c.nome}`;
+      document.getElementById('ver-doc-subtitulo').textContent = `Empresa: ${c.contratacao.empresa_nome} | Arquivo: ${c.contratacao.documento_pdf_nome}`;
+      document.getElementById('ver-doc-iframe').src = c.contratacao.documento_pdf_base64;
+
+      const dl = document.getElementById('ver-doc-download');
+      dl.href = c.contratacao.documento_pdf_base64;
+      dl.download = c.contratacao.documento_pdf_nome || `Documentos_${c.nome.replace(/\s+/g, '_')}.pdf`;
+
+      document.getElementById('modal-ver-doc').classList.remove('hidden');
+      document.getElementById('modal-ver-doc').classList.add('flex');
+    }
+
+    function imprimirDocVisualizado() {
+      const iframe = document.getElementById('ver-doc-iframe');
+      if (iframe && iframe.contentWindow) {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+      }
+    }
+
+    function fecharModalVerDoc() {
+      document.getElementById('modal-ver-doc').classList.add('hidden');
+      document.getElementById('modal-ver-doc').classList.remove('flex');
+      document.getElementById('ver-doc-iframe').src = '';
+    }
+
+    // Desalocar (Engano — não vai para o histórico)
+    async function desalocarColaborador(candId) {
+      const c = candidatosData.find(x => x.id === candId);
+      if (!c) return;
+      if (!confirm(`Deseja realmente DESALOCAR "${c.nome}"?\n\nEsta ação apenas remove o vínculo atual sem registrar demissão no histórico.`)) return;
+
+      c.status = 'Disponível';
+      c.contratacao = null;
+
+      if (supabaseClient) {
+        await supabaseClient.from('candidatos').update({ status: 'Disponível', contratacao: null }).eq('id', c.id);
+      } else {
+        localStorage.setItem('anteportam_candidatos', JSON.stringify(candidatosData));
+      }
+      atualizarTudo();
+    }
+
+    // Demitir (Desaloca + Registra no histórico permanente)
+    function abrirModalDemitir(candId) {
+      const c = candidatosData.find(x => x.id === candId);
+      if (!c) return;
+      document.getElementById('demitir-cand-id').value = c.id;
+      document.getElementById('demitir-cand-nome').textContent = `${c.nome} (${c.contratacao?.empresa_nome || ''})`;
+      document.getElementById('demitir-data').value = new Date().toISOString().split('T')[0];
+      document.getElementById('demitir-motivo').value = '';
+      document.getElementById('modal-demitir').classList.remove('hidden');
+      document.getElementById('modal-demitir').classList.add('flex');
+    }
+
+    function fecharModalDemitir() {
+      document.getElementById('modal-demitir').classList.add('hidden');
+      document.getElementById('modal-demitir').classList.remove('flex');
+    }
+
+    async function confirmarDemissao() {
+      const candId = document.getElementById('demitir-cand-id').value;
+      const dataDemissao = document.getElementById('demitir-data').value;
+      const motivo = document.getElementById('demitir-motivo').value.trim();
+
+      if (!dataDemissao || !motivo) return alert('A data de demissão e o motivo do desligamento são obrigatórios.');
+
+      const c = candidatosData.find(x => x.id === candId);
+      if (!c) return;
+
+      if (!c.historico_desligamentos) c.historico_desligamentos = [];
+      c.historico_desligamentos.push({
+        id: crypto.randomUUID(),
+        empresa_nome: c.contratacao?.empresa_nome || 'Não informada',
+        cargo: c.contratacao?.cargo_alocado || c.cargo_pretendido || '-',
+        data_admissao: c.contratacao?.data_admissao || '-',
+        data_demissao: dataDemissao,
+        motivo: motivo
+      });
+
+      // Desaloca automaticamente
+      c.status = 'Disponível';
+      c.contratacao = null;
+
+      if (supabaseClient) {
+        await supabaseClient.from('candidatos').update({
+          status: 'Disponível',
+          contratacao: null,
+          historico_desligamentos: c.historico_desligamentos
+        }).eq('id', c.id);
+      } else {
+        localStorage.setItem('anteportam_candidatos', JSON.stringify(candidatosData));
+      }
+
+      fecharModalDemitir();
+      atualizarTudo();
+      alert(`Demissão registrada no histórico de ${c.nome} e colaborador desalocado.`);
+    }
+
+    // ==========================================
+    // MODAL CONTRATAR / EDITAR ALOCAÇÃO
+    // ==========================================
+    function abrirModalContratar(candId, isEdit = false) {
+      const c = candidatosData.find(x => x.id === candId);
+      if (!c) return;
+      document.getElementById('modal-contratar-titulo').textContent = isEdit ? 'Editar Dados da Alocação' : 'Registrar Contratação';
+      document.getElementById('modal-cand-id').value = c.id;
+      document.getElementById('modal-cand-nome').textContent = c.nome;
+
+      if (isEdit && c.contratacao) {
+        document.getElementById('modal-empresa-id').value = c.contratacao.empresa_id || '';
+        document.getElementById('modal-cargo-alocado').value = c.contratacao.cargo_alocado || c.cargo_pretendido || '';
+        document.getElementById('modal-data-admissao').value = c.contratacao.data_admissao || '';
+        tempPdfContratacaoBase64 = c.contratacao.documento_pdf_base64 || '';
+        tempPdfContratacaoNome = c.contratacao.documento_pdf_nome || '';
+        document.getElementById('modal-pdf-status').textContent = tempPdfContratacaoNome ? `Atual: ${tempPdfContratacaoNome}` : 'Anexe o dossiê completo em um único arquivo PDF.';
+      } else {
+        document.getElementById('modal-empresa-id').value = '';
+        document.getElementById('modal-cargo-alocado').value = c.cargo_pretendido || '';
+        document.getElementById('modal-data-admissao').value = new Date().toISOString().split('T')[0];
+        tempPdfContratacaoBase64 = '';
+        tempPdfContratacaoNome = '';
+        document.getElementById('modal-pdf-status').textContent = 'Anexe o dossiê completo em um único arquivo PDF.';
+      }
+
+      document.getElementById('modal-contratar').classList.remove('hidden');
+      document.getElementById('modal-contratar').classList.add('flex');
+    }
+
+    function fecharModalContratar() {
+      document.getElementById('modal-contratar').classList.add('hidden');
+      document.getElementById('modal-contratar').classList.remove('flex');
+    }
+
+    function processarPdfContratacao(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      tempPdfContratacaoNome = file.name;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        tempPdfContratacaoBase64 = e.target.result;
+        document.getElementById('modal-pdf-status').textContent = `Arquivo pronto: ${file.name}`;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function confirmarContratacao() {
+      const candId = document.getElementById('modal-cand-id').value;
+      const empId = document.getElementById('modal-empresa-id').value;
+      const cargoAlocado = document.getElementById('modal-cargo-alocado').value.trim();
+      const dataAdm = document.getElementById('modal-data-admissao').value;
+
+      if (!empId || !dataAdm) return alert('Selecione a empresa contratante e a data de admissão.');
+
+      const emp = empresasData.find(x => x.id === empId);
+      const cand = candidatosData.find(x => x.id === candId);
+      if (!cand || !emp) return;
+
+      cand.status = 'Contratado';
+      cand.contratacao = {
+        empresa_id: emp.id,
+        empresa_nome: emp.nome,
+        cargo_alocado: cargoAlocado || cand.cargo_pretendido,
+        data_admissao: dataAdm,
+        documento_pdf_nome: tempPdfContratacaoNome || '',
+        documento_pdf_base64: tempPdfContratacaoBase64 || ''
+      };
+
+      if (supabaseClient) {
+        await supabaseClient.from('candidatos').update({ status: cand.status, contratacao: cand.contratacao }).eq('id', cand.id);
+      } else {
+        localStorage.setItem('anteportam_candidatos', JSON.stringify(candidatosData));
+      }
+
+      fecharModalContratar();
+      atualizarTudo();
+      alert(`Alocação de ${cand.nome} na empresa ${emp.nome} salva com sucesso!`);
+    }
+
+    // ==========================================
+    // BAIXAR INFORMAÇÕES COMPLETAS (CURRÍCULO + HISTÓRICOS)
+    // ==========================================
+    function baixarFichaCompletaCandidato(candId) {
+      const c = candidatosData.find(x => x.id === candId);
+      if (!c) return;
+
+      const logo = localStorage.getItem('anteportam_logo') || '';
+      const idade = calcularIdade(c.data_nascimento);
+      const laudos = c.historico_laudos || [];
+      const desligamentos = c.historico_desligamentos || [];
+
+      let desligamentosHtml = '';
+      if (desligamentos.length > 0) {
+        desligamentosHtml = `
+          <div class="mb-5 bg-red-50 border border-red-200 p-3.5 rounded">
+            <h3 class="font-bold text-red-900 text-xs uppercase mb-2">Histórico de Desligamentos / Demissões</h3>
+            <div class="space-y-2 text-xs text-gray-800">
+              ${desligamentos.map(d => `
+                <div class="border-b border-red-200/60 pb-1.5 last:border-0">
+                  <p><strong>Empresa:</strong> ${d.empresa_nome} | <strong>Cargo:</strong> ${d.cargo}</p>
+                  <p><strong>Admissão:</strong> ${d.data_admissao.split('-').reverse().join('/')} | <strong>Demissão:</strong> ${d.data_demissao.split('-').reverse().join('/')}</p>
+                  <p><strong>Motivo do Desligamento:</strong> ${d.motivo}</p>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      let laudosHtml = '';
+      if (laudos.length > 0) {
+        laudosHtml = laudos.map((l, idx) => `
+          <div class="page-break"></div>
+          <div style="padding: 18mm;">
+            <div class="border-b-2 border-[#1B4332] pb-3 mb-4 flex justify-between items-center">
+              <div>
+                <h2 class="text-lg font-bold text-[#1B4332]">ANTEPORTAM — Consultoria e Psicologia</h2>
+                <p class="text-xs text-gray-600">Histórico de Avaliação Psicossocial #${idx + 1}</p>
+              </div>
+              <span class="text-xs font-bold bg-emerald-100 text-[#1B4332] px-2.5 py-1 rounded">Resultado: ${l.resultado}</span>
+            </div>
+            <p class="mb-2"><strong>Empresa Solicitante:</strong> ${l.empresa_solicitante} | <strong>Cargo:</strong> ${l.cargo_pretendido} | <strong>Data:</strong> ${l.data_avaliacao}</p>
+            <p class="mb-3"><strong>Indicador Psicossocial:</strong> ${l.indicador}</p>
+            <div class="mb-3 text-justify">
+              <p class="font-bold text-[#1B4332] mb-1">Análise dos Resultados:</p>
+              ${l.texto_item4}
+            </div>
+            <div class="mb-3 text-justify">
+              <p class="font-bold text-[#1B4332] mb-1">Parecer Psicológico e Conclusão:</p>
+              <p>${l.texto_item5}</p>
+              <p class="mt-2"><strong>Recomendações:</strong> ${l.recomendacoes}</p>
+            </div>
+            <div class="mt-10 text-center">
+              <p class="font-bold">Michele Francisca Anteportam dos Santos</p>
+              <p class="text-xs text-gray-600">Psicóloga Responsável — CRP 02/25967</p>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const container = document.getElementById('ficha-completa-pdf');
+      container.innerHTML = `
+        <div style="padding: 18mm;">
+          <div class="border-b-2 border-[#1B4332] pb-4 mb-5 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              ${logo ? `<img src="${logo}" class="w-14 h-14 object-contain" />` : ''}
+              <div>
+                <h1 class="text-xl font-bold text-[#1B4332]">ANTEPORTAM</h1>
+                <p class="text-xs text-[#C59B27] font-bold uppercase tracking-widest">Ficha Cadastral e Currículo do Candidato</p>
+              </div>
+            </div>
+            <div class="text-right text-xs text-gray-500">
+              <p>Belo Jardim - PE</p>
+              <p>somosanteportam.com.br</p>
+            </div>
+          </div>
+
+          <div class="flex gap-5 items-start mb-6 bg-gray-50 p-4 rounded-lg border">
+            ${c.foto ? `<img src="${c.foto}" class="w-24 h-32 object-cover rounded border border-gray-300 shrink-0" />` : `<div class="w-24 h-32 bg-gray-200 rounded flex items-center justify-center text-xs text-gray-500 shrink-0">Sem Foto 3x4</div>`}
+            <div class="space-y-1 text-sm">
+              <h2 class="text-lg font-bold text-gray-900">${c.nome}</h2>
+              <p><strong>Parecer da Consultoria:</strong> ${c.recomendacao || 'Recomendado'}</p>
+              <p><strong>Cargo Pretendido:</strong> ${c.cargo_pretendido || '-'}</p>
+              <p><strong>Idade:</strong> ${idade} anos (${c.data_nascimento || '-'}) | <strong>Sexo:</strong> ${c.sexo || '-'} | <strong>Estado Civil:</strong> ${c.estado_civil || '-'}</p>
+              <p><strong>CPF:</strong> ${c.cpf || 'Não informado'} | <strong>Escolaridade:</strong> ${c.escolaridade || '-'}</p>
+              <p><strong>Telefone / WhatsApp:</strong> ${c.telefone}</p>
+              <p><strong>Endereço:</strong> ${c.endereco || '-'}</p>
+            </div>
+          </div>
+
+          <div class="mb-5">
+            <h3 class="font-bold text-[#1B4332] border-b pb-1 mb-2 uppercase text-xs tracking-wider">Competências e Palavras-Chave</h3>
+            <p class="text-sm">${(c.palavras_chave || []).join(' • ') || 'Nenhuma tag cadastrada'}</p>
+          </div>
+
+          <div class="mb-5">
+            <h3 class="font-bold text-[#1B4332] border-b pb-1 mb-2 uppercase text-xs tracking-wider">Experiência e Observações</h3>
+            <p class="text-sm text-justify whitespace-pre-line">${c.observacoes || 'Nenhuma observação registrada.'}</p>
+          </div>
+
+          ${c.contratacao ? `
+            <div class="mb-5 bg-blue-50 border border-blue-200 p-3 rounded">
+              <h3 class="font-bold text-blue-900 text-xs uppercase mb-1">Alocação Atual Ativa</h3>
+              <p class="text-xs"><strong>Empresa:</strong> ${c.contratacao.empresa_nome} | <strong>Cargo:</strong> ${c.contratacao.cargo_alocado || '-'} | <strong>Data de Admissão:</strong> ${c.contratacao.data_admissao.split('-').reverse().join('/')}</p>
+            </div>
+          ` : ''}
+
+          ${desligamentosHtml}
+
+          <div class="mt-8 pt-3 border-t text-center text-xs text-gray-500">
+            Documento gerado pelo Sistema Anteportam RH — Avaliações Psicossociais: ${laudos.length} | Desligamentos: ${desligamentos.length}
+          </div>
+        </div>
+        ${laudosHtml}
+      `;
+
+      const opt = {
+        margin: 0,
+        filename: `Curriculo_Completo_${c.nome.replace(/\s+/g, '_')}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, scrollY: 0 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'] }
+      };
+      html2pdf().set(opt).from(container).save();
+    }
+
+    // ==========================================
+    // AVALIAÇÃO PSICOSSOCIAL
+    // ==========================================
+    function enviarParaLaudo(id) {
+      switchTab('avaliacao');
+      document.getElementById('av-select-cand').value = id;
+      preencherDeCandidato(id);
+    }
+
+    function preencherDeCandidato(id) {
+      const c = candidatosData.find(item => item.id === id);
+      if (!c) return;
+      document.getElementById('av-nome').value = c.nome || '';
+      document.getElementById('av-cpf').value = c.cpf || '';
+      document.getElementById('av-idade').value = calcularIdade(c.data_nascimento);
+      document.getElementById('av-civil').value = (c.estado_civil || '').toLowerCase();
+      document.getElementById('av-esc').value = c.escolaridade || '';
+      document.getElementById('av-cargo').value = c.cargo_pretendido || '';
+      atualizarPreviewLaudo();
+    }
+
+    function escapeHtml(str) {
+      return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>');
+    }
+
+    function setModoItem(num, modo) {
+      if (num === 3) modoItem3 = modo;
+      if (num === 4) modoItem4 = modo;
+      if (num === 5) modoItem5 = modo;
+
+      const btnPadrao = document.getElementById(`btn-i${num}-padrao`);
+      const btnPers = document.getElementById(`btn-i${num}-pers`);
+      const container = num === 4
+        ? document.getElementById('av-item4-custom-group')
+        : document.getElementById(`av-item${num}-custom`);
+
+      if (modo === 'padrao') {
+        btnPadrao.className = 'px-2.5 py-1 bg-brand text-white font-semibold';
+        btnPers.className = 'px-2.5 py-1 bg-white text-brand font-semibold';
+        container.classList.add('hidden');
+      } else {
+        btnPers.className = 'px-2.5 py-1 bg-brand text-white font-semibold';
+        btnPadrao.className = 'px-2.5 py-1 bg-white text-brand font-semibold';
+        container.classList.remove('hidden');
+        if (num === 4) {
+          document.getElementById('av-item4-emocional').focus();
+        } else {
+          container.focus();
+        }
+      }
+      atualizarPreviewLaudo();
+    }
+
+    function obterConteudoItem3() {
+      if (modoItem3 === 'personalizado') {
+        const txt = document.getElementById('av-item3-custom').value.trim();
+        return `<p>${txt ? escapeHtml(txt) : '<span class="text-gray-400 italic">[Digite o texto personalizado do Item 3 no formulário ao lado...]</span>'}</p>`;
+      }
+      return TEXTO_ITEM_3_PADRAO;
+    }
+
+    function obterConteudoItem4(ind) {
+      if (modoItem4 === 'personalizado') {
+        const emoc = document.getElementById('av-item4-emocional').value.trim();
+        const soc = document.getElementById('av-item4-social').value.trim();
+        const sau = document.getElementById('av-item4-saude').value.trim();
+        return `
+          <p class="mb-1.5"><strong>Aspectos Emocionais e de Personalidade:</strong> ${emoc ? escapeHtml(emoc) : '<span class="text-gray-400 italic">[Preencher...]</span>'}</p>
+          <p class="mb-1.5"><strong>Aspectos Sociais e Organizacionais:</strong> ${soc ? escapeHtml(soc) : '<span class="text-gray-400 italic">[Preencher...]</span>'}</p>
+          <p><strong>Hábitos e Saúde Mental:</strong> ${sau ? escapeHtml(sau) : '<span class="text-gray-400 italic">[Preencher...]</span>'}</p>
+        `;
+      }
+      return TEXTOS_ITEM_4[ind] || TEXTOS_ITEM_4['Moderado'];
+    }
+
+    function obterConteudoItem5(res) {
+      if (modoItem5 === 'personalizado') {
+        const txt = document.getElementById('av-item5-custom').value.trim();
+        return txt ? txt : '[Digite o texto personalizado do Item 5 no formulário ao lado...]';
+      }
+      return TEXTOS_ITEM_5[res] || TEXTOS_ITEM_5['APTO'];
+    }
+
+    function atualizarPreviewLaudo() {
+      const nome = document.getElementById('av-nome').value;
+      document.getElementById('prev-nome').textContent = nome;
+      document.getElementById('prev-nome-p2').textContent = nome;
+      document.getElementById('prev-cpf').textContent = document.getElementById('av-cpf').value;
+      document.getElementById('prev-idade').textContent = document.getElementById('av-idade').value;
+      document.getElementById('prev-civil').textContent = document.getElementById('av-civil').value;
+      document.getElementById('prev-esc').textContent = document.getElementById('av-esc').value;
+      const cargo = document.getElementById('av-cargo').value;
+      document.getElementById('prev-cargo').textContent = cargo;
+      document.getElementById('prev-cargo-2').textContent = cargo;
+      document.getElementById('prev-empresa').textContent = document.getElementById('av-empresa').value;
+      document.getElementById('prev-recomendacoes').textContent = document.getElementById('av-recomendacoes').value;
+
+      const ind = document.getElementById('av-indicador').value;
+      const res = document.getElementById('av-resultado').value;
+
+      document.getElementById('prev-resultado').textContent = res;
+      document.getElementById('chk-baixo').textContent = ind === 'Baixo' ? '(X) Baixo' : '( ) Baixo';
+      document.getElementById('chk-moderado').textContent = ind === 'Moderado' ? '(X) Moderado' : '( ) Moderado';
+      document.getElementById('chk-elevado').textContent = ind === 'Elevado' ? '(X) Elevado' : '( ) Elevado';
+
+      document.getElementById('prev-item3-dinamico').innerHTML = obterConteudoItem3();
+      document.getElementById('prev-item4-dinamico').innerHTML = obterConteudoItem4(ind);
+      document.getElementById('prev-item5-dinamico').textContent = obterConteudoItem5(res);
+
+      const dataRaw = document.getElementById('av-data').value;
+      if (dataRaw) {
+        const [ano, mes, dia] = dataRaw.split('-');
+        const meses = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+        document.getElementById('prev-data').textContent = `${dia}/${mes}/${ano}`;
+        document.getElementById('prev-data-extenso').textContent = `Belo Jardim, ${parseInt(dia)} de ${meses[parseInt(mes) - 1]} de ${ano}.`;
+      }
+    }
+
+    async function salvarHistoricoLaudo() {
+      const candId = document.getElementById('av-select-cand').value;
+      if (!candId) return alert('Selecione um candidato no topo do formulário para vincular este laudo ao histórico dele.');
+
+      const cand = candidatosData.find(x => x.id === candId);
+      if (!cand) return;
+
+      const ind = document.getElementById('av-indicador').value;
+      const res = document.getElementById('av-resultado').value;
+
+      const registroLaudo = {
+        id: crypto.randomUUID(),
+        data_avaliacao: document.getElementById('prev-data').textContent,
+        empresa_solicitante: document.getElementById('av-empresa').value,
+        cargo_pretendido: document.getElementById('av-cargo').value,
+        indicador: ind,
+        resultado: res,
+        texto_item3: obterConteudoItem3(),
+        texto_item4: obterConteudoItem4(ind),
+        texto_item5: obterConteudoItem5(res),
+        recomendacoes: document.getElementById('av-recomendacoes').value
+      };
+
+      if (!cand.historico_laudos) cand.historico_laudos = [];
+      cand.historico_laudos.push(registroLaudo);
+
+      if (supabaseClient) {
+        await supabaseClient.from('candidatos').update({ historico_laudos: cand.historico_laudos }).eq('id', cand.id);
+      } else {
+        localStorage.setItem('anteportam_candidatos', JSON.stringify(candidatosData));
+      }
+
+      atualizarTudo();
+      alert(`Laudo salvo com sucesso no histórico de ${cand.nome}!`);
+    }
+
+    function gerarPDFAvaliacao() {
+      const elemento = document.getElementById('documento-laudo');
+      const nome = document.getElementById('av-nome').value.trim() || 'Candidato';
+      const opt = {
+        margin: 0,
+        filename: `Avaliacao_Psicossocial_${nome.replace(/\s+/g, '_')}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, scrollY: 0 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'] }
+      };
+      html2pdf().set(opt).from(elemento).save();
+    }
+
+    // ==========================================
+    // GERADOR DE ARTES DE VAGAS
+    // ==========================================
+    function atualizarPreviewVaga() {
+      document.getElementById('prev-vaga-titulo').textContent = document.getElementById('vaga-titulo').value;
+      document.getElementById('prev-vaga-local').textContent = document.getElementById('vaga-local').value;
+      document.getElementById('prev-vaga-benef').textContent = document.getElementById('vaga-benef').value;
+      document.getElementById('prev-vaga-contato').textContent = document.getElementById('vaga-contato').value;
+
+      const empresaNome = document.getElementById('vaga-empresa-busca').value.trim();
+      const exibirEmpresa = document.getElementById('vaga-exibir-empresa').checked;
+      const empWrap = document.getElementById('prev-vaga-empresa-wrap');
+      if (empresaNome && exibirEmpresa) {
+        document.getElementById('prev-vaga-empresa-nome').textContent = empresaNome;
+        empWrap.classList.remove('hidden');
+      } else {
+        empWrap.classList.add('hidden');
+      }
+
+      const reqs = document.getElementById('vaga-req').value.split('\n').filter(Boolean);
+      document.getElementById('prev-vaga-req').innerHTML = reqs.map(r => `<li>${r}</li>`).join('');
+    }
+
+    function baixarImagemVaga() {
+      const card = document.getElementById('card-vaga-render');
+      const titulo = document.getElementById('vaga-titulo').value.trim() || 'Vaga';
+      html2canvas(card, { scale: 2, scrollY: 0 }).then(canvas => {
+        const link = document.createElement('a');
+        link.download = `Vaga_${titulo.replace(/\s+/g, '_')}_Anteportam.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      });
+    }
+  </script>
+</body>
+</html>
